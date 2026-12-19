@@ -61,15 +61,15 @@ function mostrarProductosCarrito() {
                         
                         <!-- Imagen del producto -->
                         <div class="col-6">
-                            <img src="${producto.image}" alt="${producto.name}" class="img-fluid rounded" style="max-height: 160px; object-fit: cover;">
+                            <img src="${escapeHtml(producto.image)}" alt="${escapeHtml(producto.name)}" class="img-fluid rounded" style="max-height: 160px; object-fit: cover;">
                         </div>
-                        
-                        <!-- Información del producto -->
+
+                        <!-- Informacion del producto -->
                         <div class="col-6">
-                            <h6 class="mb-1">${producto.name}</h6>
-                            <small class="text-muted">$${parseFloat(producto.price).toFixed(2)}</small>
+                            <h6 class="mb-1">${escapeHtml(producto.name)}</h6>
+                            <small class="text-muted">${formatCOP(producto.price)}</small>
                             <br>
-                            <small class="text-primary">Subtotal: $${subtotal.toFixed(2)}</small>
+                            <small class="text-primary">Subtotal: ${formatCOP(subtotal)}</small>
                         </div>
                         
                         <!-- Controles -->
@@ -98,7 +98,7 @@ function mostrarProductosCarrito() {
 
     // Mostrar productos y total
     contenedor.innerHTML = htmlProductos;
-    document.getElementById('totalCarrito').textContent = `$${total.toFixed(2)}`;
+    document.getElementById('totalCarrito').textContent = formatCOP(total);
     document.getElementById('carritoVacio').style.display = 'none';
     document.getElementById('carritoFooter').style.display = 'block';
 
@@ -135,7 +135,12 @@ function agregarAlCarrito(productoId) {
 function aumentarCantidad(productoId) {
     const carrito = obtenerCarrito();
     const item = carrito.find(item => item.id === productoId);
+    const producto = obtenerProductos().find(p => p.id === productoId);
     if (item) {
+        if (producto && producto.stock !== undefined && item.cantidad >= producto.stock) {
+            Swal.fire({ icon: 'info', title: 'Stock maximo', text: `Solo hay ${producto.stock} unidades disponibles.`, timer: 2000, showConfirmButton: false });
+            return;
+        }
         item.cantidad += 1;
         guardarCarrito(carrito);
         mostrarProductosCarrito();
@@ -201,11 +206,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // Actualizar contador al cargar la página
     actualizarContador();
 
-    // Evento para mostrar productos cuando se abra el carrito
-    document.getElementById('carritoFlotante').addEventListener('click', function () {
-        mostrarProductosCarrito();
+    // Se registra una sola vez (antes se agregaba un listener nuevo en cada apertura del carrito).
+    document.getElementById('vaciarCarrito').addEventListener('click', vaciarCarrito);
 
-        document.getElementById('vaciarCarrito').addEventListener('click', vaciarCarrito);
-
-    })
+    // Refresca el contenido cada vez que se abre el panel del carrito
+    document.getElementById('carritoFlotante').addEventListener('click', mostrarProductosCarrito);
 });

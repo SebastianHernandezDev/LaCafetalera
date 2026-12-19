@@ -1,79 +1,65 @@
-document.addEventListener("DOMContentLoaded", function () {
-    const loginForm = document.getElementById("LoginForm");
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("LoginForm");
+  const inputCorreo = document.getElementById("correo");
+  const inputPassword = document.getElementById("password");
+  const btnLogin = document.getElementById("btnLogin");
 
-    if (!loginForm) {
-        console.error("❌ No se encontró el formulario con id 'LoginForm'");
-        return;
+  // Si ya hay sesion activa no tiene sentido mostrar el login.
+  if (Auth.isLoggedIn()) {
+    window.location.href = Auth.isAdmin() ? APP_CONFIG.DASHBOARD_PATH : APP_CONFIG.HOME_PATH;
+    return;
+  }
+
+  async function iniciarSesion(email, contrasena) {
+    btnLogin.disabled = true;
+    btnLogin.textContent = "Ingresando...";
+    try {
+      const data = await Api.post("/auth/login", { email, contrasena }, { auth: false });
+      Auth.save(data);
+
+      await Swal.fire({
+        icon: "success",
+        title: data.rol === "admin" ? "Bienvenido, administrador" : `Bienvenido, ${data.nombre}`,
+        text: data.rol === "admin" ? "Accediendo al panel administrativo..." : "Redirigiendo al catalogo...",
+        timer: 1500,
+        showConfirmButton: false
+      });
+
+      window.location.href = data.rol === "admin"
+        ? APP_CONFIG.DASHBOARD_PATH
+        : "/frontend/pages/catalogo/components/catalogo.html";
+    } catch (error) {
+      Swal.fire({ icon: "error", title: "No fue posible iniciar sesion", text: error.message });
+    } finally {
+      btnLogin.disabled = false;
+      btnLogin.textContent = "Ingresar";
     }
+  }
 
-    loginForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = inputCorreo.value.trim();
+    const contrasena = inputPassword.value;
+    if (!email || !contrasena) {
+      Swal.fire({ icon: "warning", title: "Datos incompletos", text: "Ingresa tu correo y contrasena." });
+      return;
+    }
+    iniciarSesion(email, contrasena);
+  });
 
-        const correo = document.getElementById("correo").value.trim();
-        const password = document.getElementById("password").value.trim();
-
-        try {
-            const response = await fetch("https://8mq33rknsp.us-east-1.awsapprunner.com/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: correo, contrasena: password })
-            });
-
-            if (!response.ok) throw new Error("Correo o contraseña incorrectos");
-
-            const data = await response.json();
-
-            // Guardar JWT y datos del usuario en localStorage
-            localStorage.setItem("token", data.token);
-            localStorage.setItem("usuarioActivo", JSON.stringify({
-                correo: data.email,
-                rol: data.rol || "usuario"
-            }));
-
-            // Mostrar alerta y redirigir según rol
-            if (data.rol === "admin") {
-                await Swal.fire({
-                    icon: "success",
-                    title: "Bienvenido Admin",
-                    text: "Accediendo al panel administrativo...",
-                    timer: 2000,
-                    showConfirmButton: false
-                });
-                window.location.href = "../../../dashboardAdmin/components/dashboard.html";
-            } else {
-                await Swal.fire({
-                    icon: "success",
-                    title: `¡Bienvenido, ${data.nombre || ''}!`,
-                    text: "Redirigiendo al inicio...",
-                    timer: 2000,
-                    showConfirmButton: false
-                });
-                window.location.href = "../../../../../index.html";
-            }
-
-        } catch (error) {
-            console.error("Error al iniciar sesión:", error);
-            Swal.fire({
-                icon: "error",
-                title: "Error",
-                text: error.message
-            });
-        }
+  document.querySelectorAll(".demo-login").forEach(btn => {
+    btn.addEventListener("click", () => {
+      inputCorreo.value = btn.dataset.email;
+      inputPassword.value = btn.dataset.pass;
+      iniciarSesion(btn.dataset.email, btn.dataset.pass);
     });
+  });
 
-    // Mostrar/ocultar contraseña
-    const togglePassword = document.getElementById("togglePassword");
-    if (togglePassword) {
-        togglePassword.addEventListener("click", function () {
-            const input = document.getElementById("password");
-            const icon = this.querySelector("i");
-            if (input.type === "password") {
-                input.type = "text";
-                icon.classList.replace("bi-eye", "bi-eye-slash");
-            } else {
-                input.type = "password";
-                icon.classList.replace("bi-eye-slash", "bi-eye");
-            }
-        });
-    }
+  document.getElementById("togglePassword").addEventListener("click", function () {
+    const icon = this.querySelector("i");
+    const visible = inputPassword.type === "text";
+    inputPassword.type = visible ? "password" : "text";
+    icon.classList.toggle("bi-eye", visible);
+    icon.classList.toggle("bi-eye-slash", !visible);
+  });
 });

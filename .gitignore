@@ -1,0 +1,9 @@
+# Editores y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Entorno
+.env
+node_modules/

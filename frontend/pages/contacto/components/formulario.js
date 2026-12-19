@@ -1,45 +1,6 @@
 function AdminPanel() {
-  const boto = document.getElementById("botonSesion");
-  if (!boto) return;
-
-  const usuarioJSON = localStorage.getItem("usuarioActivo");
-  const usuario = usuarioJSON ? JSON.parse(usuarioJSON) : null;
-
-  if (!usuario) {
-    // Usuario no logueado: botón Iniciar sesión
-    boto.setAttribute("href", "/frontend/pages/LoginRegistro/components/Login/login.html");
-    boto.innerHTML = `<i class="bi bi-person-fill me-2"></i><strong>Iniciar sesión</strong>`;
-    boto.onclick = null;
-    return;
-  }
-
-  if (usuario.rol && usuario.rol.toLowerCase() === "admin") {
-    // Usuario administrador: redirige al panel admin
-    boto.setAttribute("href", "/frontend/pages/dashboardAdmin/components/dashboard.html");
-    boto.innerHTML = `<i class="bi bi-speedometer2 me-2"></i><strong>Admin Panel</strong>`;
-    boto.onclick = null;
-    return;
-  }
-
-  // Usuario normal: cerrar sesión
-  boto.removeAttribute("href");
-  boto.innerHTML = `<i class="bi bi-box-arrow-right me-2"></i><strong>Cerrar Sesión</strong>`;
-  boto.onclick = function (e) {
-    e.preventDefault();
-    Swal.fire({
-      title: '¿Deseas cerrar sesión?',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, cerrar sesión',
-      cancelButtonText: 'Cancelar'
-    }).then(result => {
-      if (result.isConfirmed) {
-        localStorage.removeItem("usuarioActivo");
-        localStorage.removeItem("token");
-        window.location.href = "/index.html";
-      }
-    });
-  };
+  // Logica centralizada en /frontend/js/api.js
+  Auth.renderSessionButton();
 }
 document.getElementById('contactForm').addEventListener('submit', function (e) {
   const submitBtn = document.getElementById('submitBtn');

@@ -60,7 +60,7 @@
             style="background-color: #fffdf7;">
 
             <!-- Título de bienvenida -->
-            <h5 class="fw-semibold text-acento mb-2">¡Bienvenido, Antonio!</h5>
+            <h5 class="fw-semibold text-acento mb-2" id="bienvenidaAdmin">Bienvenido, administrador</h5>
 
             <!-- Foto del administrador -->
             <div class="admin-photo">
@@ -72,7 +72,7 @@
             <div class="admin-details text-start w-100 px-2">
               <p class="mb-2"><strong>Nombre:</strong> <span class="text-muted">La Cafetalera</span></p>
               <p class="mb-2"><strong>Razón social:</strong><br><span class="text-muted">La Cafetalera S.A.S</span></p>
-              <p class="mb-0"><strong>Administrador:</strong> <span class="text-muted">Antonio Rodríguez</span></p>
+              <p class="mb-0"><strong>Administrador:</strong> <span class="text-muted" id="adminCorreo">-</span></p>
             </div>
           </div>
         </section>
@@ -103,6 +103,11 @@
             <li class="list-group-item list-group-item-action text-center rounded">
               <a href="#mi-inventario" class="text-decoration-none text-dark fw-medium">
                 <i class="bi bi-card-list me-2"></i> Mi Inventario
+              </a>
+            </li>
+            <li class="list-group-item list-group-item-action text-center rounded">
+              <a href="#pedidos-admin" class="text-decoration-none text-dark fw-medium">
+                <i class="bi bi-receipt me-2"></i> Pedidos
               </a>
             </li>
           </ul>
@@ -154,8 +159,7 @@
                   <input type="text" class="form-control" placeholder="Nombre del producto" name="name" required />
                 </div>
                 <div class="col-md-4">
-                  <input type="number" step="0.01" class="form-control" placeholder="Precio COP" name="price" required
-                    min="0" />
+                  <input type="number" step="1" class="form-control" placeholder="Precio COP" name="price" required min="1" />
                 </div>
               </div>
 
@@ -168,7 +172,7 @@
 
               <div class="row g-2 mb-3 align-items-center">
                 <div class="col-md-3">
-                  <input type="number" class="form-control" placeholder="Stock" name="stock" required min="1" />
+                  <input type="number" class="form-control" placeholder="Stock" name="stock" required min="0" />
                 </div>
                 <div class="col-md-5">
                   <select class="form-select" name="status" required>
@@ -181,8 +185,7 @@
                   <label for="imagenProducto" class="btn btn-personalizado w-100">
                     <i class="bi bi-cloud-arrow-up"></i> Subir imagen
                   </label>
-                  <input type="file" id="imagenProducto" name="imagenProducto" accept="image/*" style="display: none;"
-                    required />
+                  <input type="file" id="imagenProducto" name="imagenProducto" accept="image/*" style="display: none;" />
                 </div>
               </div>
               <div class="row g-2 mb-3">
@@ -239,6 +242,28 @@
           </table>
         </div>
       </section>
+
+      <section id="pedidos-admin" class="bg-white p-4 rounded shadow-sm mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3 class="mb-0"><i class="bi bi-receipt me-2"></i>Pedidos recientes</h3>
+          <button id="actualizar-pedidos" class="btn btn-outline-dark btn-sm"><i class="bi bi-arrow-repeat me-1"></i>Actualizar</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-striped table-bordered w-100 align-middle">
+            <thead class="table-dark">
+              <tr>
+                <th>Pedido</th>
+                <th>Fecha</th>
+                <th>Cliente</th>
+                <th>Productos</th>
+                <th>Total</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo-tabla-pedidos"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
     <!-- Footer -->
     <footer class="footer-custom text-light pt-5 pb-4">
@@ -258,12 +283,11 @@
           <div class="col-12 col-sm-6 col-md-3 col-lg-2 footer-section">
             <h5 class="footer-title">Menú</h5>
             <ul class="list-unstyled">
-              <li><a href="/frontend/pages/sobreNosotros/components/index.html" class="footer-link">Inicio</a></li>
+              <li><a href="/index.html" class="footer-link">Inicio</a></li>
               <li><a href="/frontend/pages/catalogo/components/catalogo.html" class="footer-link">Catálogo</a></li>
               <li><a href="/frontend/pages/contacto/components/formulario.html" class="footer-link">Contáctenos</a></li>
               <li><a href="/frontend/pages/LoginRegistro/components/Login/login.html"
                   class="footer-link">Login/Registro</a></li>
-              <li><a href="/frontend/components/components-global/nav/footer.html" class="footer-link">CRUD</a></li>
             </ul>
           </div>
 
@@ -315,16 +339,12 @@
     </footer>
 
 
-    <!-- Scripts al final para mejor rendimiento -->
-    <!-- Opción sin integridad (más compatible) -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"
-      crossorigin="anonymous"></script>
-
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="/frontend/pages/dashboardAdmin/components/dashboard.js"></script>
-    <!-- Bootstrap JS Bundle 5.3.8 -->
+    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="/frontend/js/config.js"></script>
+    <script src="/frontend/js/api.js"></script>
+    <script src="/frontend/pages/dashboardAdmin/components/dashboard.js"></script>
 </body>
 
 </html>

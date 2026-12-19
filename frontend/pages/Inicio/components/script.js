@@ -6,42 +6,8 @@ const totalSlides = 2;
 
 // === FUNCIÓN ADMIN PANEL ===
 function AdminPanel() {
-  const boton = document.getElementById("botonSesion");
-  if (!boton) return;
-
-  const usuarioJSON = localStorage.getItem("usuarioActivo");
-
-  if (!usuarioJSON) {
-    boton.setAttribute("href", "/frontend/pages/LoginRegistro/components/Login/login.html");
-    boton.innerHTML = `<i class="bi bi-person-fill letrasLogin me-2"></i><strong>Iniciar Sesión</strong>`;
-    return;
-  }
-
-  const usuario = JSON.parse(usuarioJSON);
-
-  if (usuario.rol && usuario.rol.toLowerCase() === "admin") {
-    boton.setAttribute("href", "/frontend/pages/dashboardAdmin/components/dashboard.html");
-    boton.innerHTML = `<i class="bi bi-speedometer2 me-2"></i><strong>Admin Panel</strong>`;
-    return;
-  }
-
-  boton.removeAttribute("href");
-  boton.innerHTML = `<i class="bi bi-box-arrow-right me-2"></i><strong>Cerrar Sesión</strong>`;
-  boton.onclick = function(e) {
-    e.preventDefault();
-    Swal.fire({
-      title: '¿Deseas cerrar sesión?',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, cerrar sesión',
-      cancelButtonText: 'Cancelar'
-    }).then(result => {
-      if (result.isConfirmed) {
-        localStorage.removeItem("usuarioActivo");
-        window.location.href = "../../../../index.html";
-      }
-    });
-  };
+  // Logica centralizada en /frontend/js/api.js
+  Auth.renderSessionButton();
 }
 
 // === CARRUSEL DE PRODUCTOS ===

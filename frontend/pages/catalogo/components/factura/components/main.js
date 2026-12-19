@@ -1,128 +1,80 @@
-document.addEventListener('DOMContentLoaded', async function () {
-    const carrito = JSON.parse(localStorage.getItem('cart')) || [];
-    const productos = JSON.parse(localStorage.getItem('products')) || [];
+// ====== FACTURA ======
+// Muestra un pedido real consultado al backend (GET /pedidos/{id}).
+// El total proviene del servidor; los precios se consideran con IVA incluido.
 
-    // ✅ Obtener usuario activo desde el token
-    const usuario = obtenerInfoDelToken();
-    const fechaActual = new Date().toLocaleDateString('es-CO');
+document.addEventListener("DOMContentLoaded", async () => {
+    if (!Auth.requireAuth()) return;
 
-    if (usuario) {
-        document.getElementById('nombreCliente').textContent = `${usuario.nombre || 'No definido'}`;
-        document.getElementById('telefonoCliente').textContent = usuario.telefono || 'No definido';
-        document.getElementById('fechaFactura').textContent = fechaActual;
-    } else {
-        document.getElementById('nombreCliente').textContent = 'No disponible';
-        document.getElementById('telefonoCliente').textContent = 'No definido';
-        document.getElementById('fechaFactura').textContent = fechaActual;
+    const params = new URLSearchParams(window.location.search);
+    const pedidoId = params.get("pedido") || localStorage.getItem("pedidoId");
+
+    if (!pedidoId) {
+        await Swal.fire({ icon: "info", title: "Sin pedido", text: "No hay un pedido para mostrar." });
+        window.location.href = "/frontend/pages/catalogo/components/catalogo.html";
+        return;
     }
 
-    // ✅ Mostrar productos del carrito
-    const cuerpoTabla = document.getElementById('tablaProductosFactura');
-    let subtotal = 0;
+    try {
+        const pedido = await Api.get(`/pedidos/${encodeURIComponent(pedidoId)}`);
+        renderFactura(pedido);
+    } catch (error) {
+        Swal.fire({ icon: "error", title: "No fue posible cargar la factura", text: error.message });
+    }
 
-    carrito.forEach(item => {
-        const producto = productos.find(p => p.id == item.id);
-
-        if (producto) {
-            const precioUnitario = Number(producto.price) || 0;
-            const cantidad = Number(item.cantidad) || 1;
-            const itemSubtotal = precioUnitario * cantidad;
-            subtotal += itemSubtotal;
-
-            const fila = `
-                <tr>
-                    <td>${producto.name}</td>
-                    <td>${cantidad}</td>
-                    <td>$${precioUnitario.toLocaleString('es-CO')}</td>
-                    <td>$${itemSubtotal.toLocaleString('es-CO')}</td>
-                </tr>
-            `;
-            cuerpoTabla.insertAdjacentHTML('beforeend', fila);
-        }
-    });
-
-    const iva = subtotal * 0.19;
-    const total = subtotal + iva;
-
-    document.getElementById('subtotalFactura').textContent = `$${subtotal.toLocaleString('es-CO')}`;
-    document.getElementById('ivaFactura').textContent = `$${iva.toLocaleString('es-CO')}`;
-    document.getElementById('totalFactura').textContent = `$${total.toLocaleString('es-CO')}`;
+    document.getElementById("btnDescargar").addEventListener("click", descargarFactura);
 });
 
-// ========== FUNCIONES TOKEN ==========
+function renderFactura(pedido) {
+    document.getElementById("nombreCliente").textContent = pedido.cliente;
+    document.getElementById("telefonoCliente").textContent = pedido.telefono || "No registrado";
+    document.getElementById("correoCliente").textContent = pedido.email;
+    document.getElementById("numeroFactura").textContent = `#${String(pedido.id).padStart(5, "0")}`;
+    document.getElementById("fechaFactura").textContent = new Date(pedido.fechaPedido).toLocaleString("es-CO");
 
-function obtenerInfoDelToken() {
-    const token = localStorage.getItem("token");
-    
-    if (!token) {
-        console.warn("No hay token en localStorage");
-        return null;
-    }
-    
-    try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        return {
-            nombre: payload.nombre || payload.nombres || 'Sebastian Hernandez',
-            telefono: payload.telefono || payload.celular || '3204823503',
-            id: payload.id || payload.sub || null
-        };
-    } catch (error) {
-        console.error("Error al decodificar el token:", error);
-        return null;
-    }
+    const cuerpo = document.getElementById("tablaProductosFactura");
+    cuerpo.innerHTML = pedido.items.map(item => `
+        <tr>
+            <td>${escapeHtml(item.nombreProducto)}</td>
+            <td>${item.cantidad}</td>
+            <td>${formatCOP(item.precioUnitario)}</td>
+            <td>${formatCOP(item.subtotal)}</td>
+        </tr>`).join("");
+
+    const total = Number(pedido.total) || 0;
+    const base = Math.round(total / (1 + APP_CONFIG.IVA));
+    document.getElementById("subtotalFactura").textContent = formatCOP(base);
+    document.getElementById("ivaFactura").textContent = formatCOP(total - base);
+    document.getElementById("totalFactura").textContent = formatCOP(total);
+    document.title = `Factura ${document.getElementById("numeroFactura").textContent} - La Cafetalera`;
 }
 
-// ========== FUNCIONES PDF Y WHATSAPP ==========
-
-function exportarPDF() {
-    const elemento = document.querySelector('.inovice');
-
-    const opciones = {
-        margin: 0,
-        filename: 'Factura-LaCafetalera.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, scrollY: 0 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    };
-
-    html2pdf().set(opciones).from(elemento).save();
-}
-
-function realizarCompra() {
-    const elemento = document.querySelector('.inovice');
+function descargarFactura() {
+    const elemento = document.querySelector(".inovice");
+    const numero = document.getElementById("numeroFactura").textContent.replace("#", "");
 
     Swal.fire({
-        title: 'Generando PDF...',
-        text: 'Por favor espera unos segundos.',
+        title: "Generando PDF...",
         allowOutsideClick: false,
-        didOpen: () => { Swal.showLoading(); }
+        didOpen: () => Swal.showLoading()
     });
 
-    const opciones = {
+    html2pdf().set({
         margin: 0,
-        filename: 'Factura-LaCafetalera.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
+        filename: `Factura-LaCafetalera-${numero}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 2, scrollY: 0 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-    };
-
-    html2pdf().set(opciones).from(elemento).save().then(() => {
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["avoid-all", "css", "legacy"] }
+    }).from(elemento).save().then(() => {
         Swal.close();
-        localStorage.removeItem('cart');
-
-        const mensaje = encodeURIComponent(
-            "Muy buenas tardes, deseo realizar este pedido. (Señor usuario, por favor cargue el PDF generado previamente)"
-        );
-        const numero = "573212040057";
-        const url = `https://wa.me/${numero}?text=${mensaje}`;
-        window.open(url, '_blank');
+        const numeroWhatsapp = APP_CONFIG.WHATSAPP_NUMBER;
+        if (numeroWhatsapp) {
+            const mensaje = encodeURIComponent(`Hola, realice el pedido #${numero} en La Cafetalera. Adjunto la factura en PDF.`);
+            window.open(`https://wa.me/${numeroWhatsapp}?text=${mensaje}`, "_blank", "noopener");
+        } else {
+            Swal.fire({ icon: "success", title: "Factura descargada", text: "Gracias por tu compra simulada en La Cafetalera.", timer: 2500, showConfirmButton: false });
+        }
     }).catch(error => {
-        Swal.fire({
-            icon: 'error',
-            title: 'Error al generar el PDF',
-            text: 'Intenta nuevamente. Detalles: ' + error.message,
-        });
+        Swal.fire({ icon: "error", title: "Error al generar el PDF", text: error.message });
     });
 }

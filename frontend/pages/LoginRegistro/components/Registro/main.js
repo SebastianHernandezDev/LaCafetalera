@@ -162,22 +162,15 @@ form.addEventListener("submit", (e) => {
       contrasena: contraseña.value,
     };
 
-    fetch("https://8mq33rknsp.us-east-1.awsapprunner.com/auth/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(nuevoUsuario),
-    })
-      .then(response => {
-        if (!response.ok) throw new Error("No se pudo registrar el usuario");
-        return response.json();
-      })
-      .then(data => {
+    const btnSubmit = form.querySelector('button[type="submit"]');
+    if (btnSubmit) btnSubmit.disabled = true;
+
+    Api.post("/auth/register", nuevoUsuario, { auth: false })
+      .then(() => {
         Swal.fire({
           icon: 'success',
-          title: '¡Registro exitoso!',
-          text: 'Usuario registrado con éxito.',
+          title: 'Registro exitoso',
+          text: 'Tu cuenta fue creada. Ahora puedes iniciar sesion.',
           showConfirmButton: false,
           timer: 2000,
           timerProgressBar: true,
@@ -192,12 +185,15 @@ form.addEventListener("submit", (e) => {
         );
       })
       .catch(error => {
-        console.error("Error al registrar usuario:", error);
+        const detalles = Object.values(error.details || {});
         Swal.fire({
           icon: 'error',
-          title: 'Error',
-          text: 'Hubo un problema al registrar el usuario.',
+          title: 'No fue posible registrarte',
+          text: detalles.length ? detalles.join(". ") : error.message,
         });
+      })
+      .finally(() => {
+        if (btnSubmit) btnSubmit.disabled = false;
       });
   }
 });

@@ -1,42 +1,6 @@
 function AdminPanel() {
-  const boto = document.getElementById("botonSesion");
-  if (!boto) return;
-
-  const usuarioJSON = localStorage.getItem("usuarioActivo");
-
-  if (!usuarioJSON) {
-    boto.setAttribute("href", "/frontend/pages/LoginRegistro/components/Login/login.html");
-    boto.innerHTML = `<i class="bi bi-person-fill letrasLogin me-2"></i><strong>Iniciar Sesión</strong>`;
-    boto.onclick = null;
-    return;
-  }
-
-  const usuario = JSON.parse(usuarioJSON);
-
-  if (usuario.rol && usuario.rol.toLowerCase() === "admin") {
-    boto.setAttribute("href", "../../dashboardAdmin/components/dashboard.html");
-    boto.innerHTML = `<i class="bi bi-speedometer2 me-2"></i><strong>Admin Panel</strong>`;
-    boto.onclick = null;
-    return;
-  }
-
-  boto.removeAttribute("href");
-  boto.innerHTML = `<i class="bi bi-box-arrow-right me-2"></i><strong>Cerrar Sesión</strong>`;
-  boto.onclick = function (e) {
-    e.preventDefault();
-    Swal.fire({
-      title: '¿Deseas cerrar sesión?',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, cerrar sesión',
-      cancelButtonText: 'Cancelar'
-    }).then(result => {
-      if (result.isConfirmed) {
-        localStorage.removeItem("usuarioActivo");
-        window.location.href = "../components/index.html";
-      }
-    });
-  };
+  // Logica centralizada en /frontend/js/api.js
+  Auth.renderSessionButton();
 }
 
 // ============================
@@ -46,7 +10,7 @@ function AdminPanel() {
 document.addEventListener("DOMContentLoaded", () => {
   AdminPanel();
 
-  const usuarioActivo = JSON.parse(localStorage.getItem("usuarioActivo"));
+  const usuarioActivo = Auth.getUser();
   const btnLogin = document.getElementById("btnLogin");
   const btnPerfil = document.getElementById("btnPerfil");
   const perfilModal = document.getElementById("perfilModal");
@@ -65,10 +29,9 @@ document.addEventListener("DOMContentLoaded", () => {
       correoUsuario.textContent = usuarioActivo.correo;
       rolUsuario.textContent = `Rol: ${usuarioActivo.rol}`;
     } else {
-      const usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
-      const datosUsuario = usuarios.find(u => u.correo === usuarioActivo.correo);
+      const datosUsuario = Auth.getUser();
       if (datosUsuario) {
-        nombreUsuario.textContent = `${datosUsuario.nombres} ${datosUsuario.apellidos}`;
+        nombreUsuario.textContent = `${datosUsuario.nombre || ""} ${datosUsuario.apellido || ""}`;
         correoUsuario.textContent = datosUsuario.correo;
         rolUsuario.textContent = `Rol: ${usuarioActivo.rol}`;
       }
@@ -88,8 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (btnLogout) {
       btnLogout.addEventListener("click", () => {
-        localStorage.removeItem("usuarioActivo");
-        window.location.reload();
+        Auth.logout();
       });
     }
   }

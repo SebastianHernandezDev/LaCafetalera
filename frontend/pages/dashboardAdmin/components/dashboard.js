@@ -1,357 +1,300 @@
-// ---------------- URLs Backend ----------------
-const CATEGORIAS_URL = "https://8mq33rknsp.us-east-1.awsapprunner.com/categorias";
-const PRODUCTOS_URL = "https://8mq33rknsp.us-east-1.awsapprunner.com/productos";
+// ====== DASHBOARD ADMINISTRADOR ======
+// Todas las operaciones de escritura viajan con el token JWT; el backend exige rol ADMIN.
+// La proteccion de esta pagina en el navegador es solo de experiencia de usuario:
+// la seguridad real esta en la API.
 
-// ---------------- Variables globales ----------------
+const ACCESO_ADMIN = Auth.requireAuth({ admin: true });
+
 let productosEnPreview = [];
-let archivoImagen = null;
 let imagenBase64 = "";
 
-// ---------------- Funciones Backend ----------------
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
 
-// Cargar categorías (sin token)
+// ---------------- Categorias ----------------
 async function cargarCategorias() {
   try {
-    const res = await fetch(CATEGORIAS_URL);
-    if (!res.ok) throw new Error("No se pudieron cargar las categorías");
-    const categorias = await res.json();
-
-    console.log("Categorías cargadas:", categorias); // depuración
-
+    const categorias = await Api.get("/categorias", { auth: false });
     const select = document.getElementById("select-categoria");
-    select.innerHTML = `<option value="">Seleccione una categoría</option>`;
+    select.innerHTML = `<option value="">Seleccione una categoria</option>`;
     categorias.forEach(cat => {
       const option = document.createElement("option");
-      option.value = cat.idCategoria;             // CORREGIDO
-      option.textContent = cat.nombreCategoria;  // CORRECTO
+      option.value = cat.idCategoria;
+      option.textContent = cat.nombreCategoria;
       select.appendChild(option);
     });
   } catch (err) {
-    console.error(err);
-    Swal.fire("Error", "No se pudieron cargar las categorías", "error");
+    Swal.fire("Error", `No se pudieron cargar las categorias: ${err.message}`, "error");
   }
 }
 
-// Obtener productos (requiere token)
-async function getProductsFromBackend() {
-  try {
-    const res = await fetch(PRODUCTOS_URL, {
-      credentials: "omit" // ← para que no envíe cookies/session
-    });
-    if (!res.ok) throw new Error("Error al obtener productos del backend");
-
-    const data = await res.json();
-    console.log("Datos crudos del backend:", data);
-    return data;
-  } catch (err) {
-    console.error("Error en getProductsFromBackend:", err);
-    return []; // para que no devuelva null
-  }
-}
-// Guardar producto (POST)
-async function saveProductBackend(productoDTO) {
-  try {
-    const res = await fetch(PRODUCTOS_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        // "Authorization": "" // ← explícitamente evita token
-      },
-      body: JSON.stringify(productoDTO),
-      credentials: "omit" // <----- CRUCIAL: NO ENVÍES COOKIES NI HEADERS DE SESIÓN
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error("Error del backend:", res.status, res.statusText, errorText);
-      throw new Error("Error guardando producto");
+function initCrearCategoria() {
+  document.getElementById("crearCategoria").addEventListener("click", async () => {
+    const input = document.getElementById("nombreCategoria");
+    const nombre = input.value.trim();
+    if (!nombre) {
+      Swal.fire("Atencion", "Debes ingresar un nombre", "warning");
+      return;
     }
-
-    return await res.json();
-
-  } catch (err) {
-    console.error("Error en saveProductBackend:", err);
-    Swal.fire("Error", "No se pudo guardar el producto", "error");
-  }
+    try {
+      const nueva = await Api.post("/categorias", { nombre });
+      Swal.fire("Exito", `Categoria "${nueva.nombreCategoria}" creada`, "success");
+      input.value = "";
+      await cargarCategorias();
+    } catch (err) {
+      Swal.fire("Error", err.message, "error");
+    }
+  });
 }
 
-// Eliminar producto
-async function deleteProductBackend(id) {
+// ---------------- Inventario ----------------
+function actualizarResumenInventario(productos) {
+  const valorTotal = productos.reduce((acc, p) => acc + (Number(p.precioUnitario) || 0) * (Number(p.stock) || 0), 0);
+  const precioPromedio = productos.length
+    ? productos.reduce((acc, p) => acc + (Number(p.precioUnitario) || 0), 0) / productos.length
+    : 0;
+
+  document.getElementById("total-registros").textContent = productos.length;
+  document.getElementById("valor-total").textContent = formatCOP(valorTotal);
+  document.getElementById("precio-promedio").textContent = formatCOP(precioPromedio);
+}
+
+async function cargarInventarioBackend() {
+  const tabla = document.getElementById("cuerpo-tabla-inventario");
+  let productos;
   try {
-    const res = await fetch(`${PRODUCTOS_URL}/${id}`, {
-      method: "DELETE"
-    });
-    if (!res.ok) throw new Error("Error eliminando producto");
+    productos = await Api.get("/productos", { auth: false });
   } catch (err) {
-    console.error(err);
-    Swal.fire("Error", `No se pudo eliminar el producto ${id}`, "error");
+    tabla.innerHTML = `<tr><td colspan="8" class="text-center">${escapeHtml(err.message)}</td></tr>`;
+    return;
+  }
+
+  tabla.innerHTML = productos.map(p => `
+    <tr>
+      <td data-label="Id">${p.id}</td>
+      <td data-label="Nombre del Producto">${escapeHtml(p.nombre)}</td>
+      <td data-label="Precio (COP)">${formatCOP(p.precioUnitario)}</td>
+      <td data-label="Descripcion del Producto" class="descripcion-truncada">
+        <span class="texto-corto">${escapeHtml((p.descripcion || "").slice(0, 60))}${(p.descripcion || "").length > 60 ? "..." : ""}</span>
+        <span class="texto-completo d-none">${escapeHtml(p.descripcion)}</span>
+        ${(p.descripcion || "").length > 60 ? '<button class="ver-mas-btn">Ver mas</button>' : ""}
+      </td>
+      <td data-label="Stock">${p.stock}</td>
+      <td data-label="Imagen"><img src="${escapeHtml(safeImageUrl(p.imagen))}" alt="${escapeHtml(p.nombre)}" style="width:50px;"
+          onerror="this.onerror=null;this.src='${APP_CONFIG.PLACEHOLDER_IMG}'"></td>
+      <td data-label="Estado">${p.stock > 0 ? "Disponible" : "Agotado"}<br><small class="text-muted">${escapeHtml(p.nombreCategoria || "")}</small></td>
+      <td data-label="Acciones"><button class="btn-eliminar btn btn-danger btn-sm" data-id="${p.id}">Eliminar</button></td>
+    </tr>`).join("");
+
+  tabla.querySelectorAll(".btn-eliminar").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      const r = await Swal.fire({
+        title: `Eliminar producto ${id}?`,
+        text: "Si el producto tiene ventas se retira del catalogo conservando el historial.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Si, eliminar",
+        cancelButtonText: "Cancelar"
+      });
+      if (!r.isConfirmed) return;
+      try {
+        await Api.del(`/productos/${id}`);
+        await cargarInventarioBackend();
+      } catch (err) {
+        Swal.fire("Error", err.message, "error");
+      }
+    });
+  });
+
+  tabla.querySelectorAll(".ver-mas-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const td = btn.closest(".descripcion-truncada");
+      td.querySelector(".texto-corto").classList.add("d-none");
+      td.querySelector(".texto-completo").classList.remove("d-none");
+      btn.remove();
+    });
+  });
+
+  actualizarResumenInventario(productos);
+}
+
+// ---------------- Pedidos ----------------
+async function cargarPedidos() {
+  const tabla = document.getElementById("cuerpo-tabla-pedidos");
+  if (!tabla) return;
+  try {
+    const pedidos = await Api.get("/pedidos");
+    if (pedidos.length === 0) {
+      tabla.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Aun no hay pedidos</td></tr>`;
+      return;
+    }
+    tabla.innerHTML = pedidos.map(p => `
+      <tr>
+        <td>#${p.id}</td>
+        <td>${new Date(p.fechaPedido).toLocaleString("es-CO")}</td>
+        <td>${escapeHtml(p.cliente)}<br><small class="text-muted">${escapeHtml(p.email)}</small></td>
+        <td>${p.items.map(i => `${i.cantidad} x ${escapeHtml(i.nombreProducto)}`).join("<br>")}</td>
+        <td>${formatCOP(p.total)}</td>
+        <td><button class="btn btn-outline-danger btn-sm btn-cancelar-pedido" data-id="${p.id}">Cancelar</button></td>
+      </tr>`).join("");
+
+    tabla.querySelectorAll(".btn-cancelar-pedido").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const r = await Swal.fire({
+          title: `Cancelar pedido #${btn.dataset.id}?`,
+          text: "Las unidades se devolveran al inventario.",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Si, cancelar",
+          cancelButtonText: "Volver"
+        });
+        if (!r.isConfirmed) return;
+        try {
+          await Api.del(`/pedidos/${btn.dataset.id}`);
+          await Promise.all([cargarPedidos(), cargarInventarioBackend()]);
+        } catch (err) {
+          Swal.fire("Error", err.message, "error");
+        }
+      });
+    });
+  } catch (err) {
+    tabla.innerHTML = `<tr><td colspan="6" class="text-center">${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
-
-/// ---------------- Renderizado ----------------
+// ---------------- Crear producto (vista previa + guardado) ----------------
 function renderPreviewCard(producto) {
   const container = document.getElementById("previewCards");
   const card = document.createElement("div");
   card.className = "product-card col-12 col-md-6 col-lg-4 preview";
-  card.setAttribute("data-id", producto.id);
-
   card.innerHTML = `
-    <img src="${producto.image || 'https://via.placeholder.com/300x180?text=Sin+imagen'}" alt="${producto.name || producto.nombre}" class="product-image">
+    <img src="${escapeHtml(producto.imagen || APP_CONFIG.PLACEHOLDER_IMG)}" alt="${escapeHtml(producto.nombre)}" class="product-image">
     <div class="product-info">
-      <h3 class="product-name">${producto.name || producto.nombre}</h3>
-      <p class="product-description">${producto.description || producto.descripcion}</p>
-      <div class="product-price">${Number(producto.precioUnitario || 0).toLocaleString("es-CO", { style: "currency", currency: "COP" })}</div>
-      <button class="btn-cart eliminar-btn mt-2" data-id="${producto.id}">Eliminar<i class="bi bi-trash3-fill"></i></button>
-    </div>
-  `;
+      <h3 class="product-name">${escapeHtml(producto.nombre)}</h3>
+      <p class="product-description">${escapeHtml(producto.descripcion)}</p>
+      <div class="product-price">${formatCOP(producto.precioUnitario)}</div>
+      <small>Stock: ${producto.stock}</small>
+      <button class="btn-cart eliminar-btn mt-2" type="button">Quitar <i class="bi bi-trash3-fill"></i></button>
+    </div>`;
 
   card.querySelector(".eliminar-btn").addEventListener("click", () => {
     card.remove();
-    productosEnPreview = productosEnPreview.filter(p => p.id !== producto.id);
+    productosEnPreview = productosEnPreview.filter(p => p !== producto);
     if (productosEnPreview.length === 0) document.getElementById("confirmar-guardar").classList.remove("visible");
   });
 
   container.appendChild(card);
 }
 
-// ---------------- Cargar inventario ----------------
-function actualizarResumenInventario(productos) {
-  const totalProductos = productos.length;
-
-  const valorTotal = productos.reduce((acum, prod) => {
-    const precio = Number(prod.precioUnitario) || 0;
-    const stock = Number(prod.stock) || 0;
-    return acum + (precio * stock);
-  }, 0);
-
-  const precioPromedio = totalProductos > 0 ? valorTotal / totalProductos : 0;
-
-  document.getElementById("total-registros").textContent = totalProductos;
-  document.getElementById("valor-total").textContent = valorTotal.toLocaleString("es-CO", {
-    style: "currency",
-    currency: "COP"
-  });
-  document.getElementById("precio-promedio").textContent = precioPromedio.toLocaleString("es-CO", {
-    style: "currency",
-    currency: "COP"
-  });
-}
-
-async function cargarInventarioBackend() {
-  console.log("Inicio de cargarInventarioBackend");
-
-  let productos = [];
-
-  try {
-    const resultado = await getProductsFromBackend();
-    productos = resultado || [];
-    console.log("Productos cargados:", productos);
-  } catch (err) {
-    console.error("Error al obtener productos:", err);
-    Swal.fire("Error", "No se pudieron cargar los productos", "error");
-    return;
-  }
-
-  const tabla = document.getElementById("cuerpo-tabla-inventario");
-  tabla.innerHTML = "";
-  console.log("Renderizando productos...");
-
-  productos.forEach(p => {
-    const fila = document.createElement("tr");
-    fila.innerHTML = `
-      <td data-label="Id">${p.id}</td>
-      <td data-label="Nombre del Producto">${p.nombre}</td>
-      <td data-label="Precio (COP)">${Number(p.precioUnitario || 0).toLocaleString("es-CO", { style: "currency", currency: "COP" })}</td>
-      <td data-label="Descripción del Producto" class="descripcion-truncada">
-          <span class="texto-corto">${p.descripcion}</span>
-          <span class="texto-completo d-none">${p.descripcion}</span>
-          <button class="ver-mas-btn">Ver más</button>
-      </td>
-      <td data-label="Stock">${p.stock || 0}</td>
-      <td data-label="Imagen"><img src="${p.imagen || 'https://via.placeholder.com/50'}" alt="${p.nombre}" style="width:50px;"></td>
-      <td data-label="Estado mercancía">${p.status ?? "Disponible"}</td>
-      <td data-label="Acciones"><button class="btn-eliminar btn btn-danger btn-sm" data-id="${p.id}">Eliminar</button></td>
-    `;
-    tabla.appendChild(fila);
-  });
-
-  conectarBotonesEliminarBackend();
-  conectarBotonesVerMas();
-  actualizarResumenInventario(productos);
-
-}
-
-
-// ---------------- Botones ----------------
-function conectarBotonesEliminarBackend() {
-  document.querySelectorAll(".btn-eliminar").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const id = btn.getAttribute("data-id");
-      if (confirm(`¿Eliminar producto ${id}?`)) {
-        await deleteProductBackend(id);
-        cargarInventarioBackend();
-      }
-    });
-  });
-}
-
-function conectarBotonesVerMas() {
-  document.querySelectorAll('.ver-mas-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const td = btn.closest('.descripcion-truncada');
-      td.querySelector('.texto-corto').classList.add('d-none');
-      td.querySelector('.texto-completo').classList.remove('d-none');
-      btn.style.display = 'none';
-    });
-  });
-}
-
-// ---------------- Crear producto (preview + POST) ----------------
-const formAdminInsert = document.getElementById("admin-insert");
-formAdminInsert.addEventListener("submit", function (e) {
+document.getElementById("admin-insert").addEventListener("submit", function (e) {
   e.preventDefault();
   const formData = new FormData(this);
 
-  const categoriaIdStr = formData.get("categoria");
-  if (!categoriaIdStr) {
-    Swal.fire("Atención", "Debes seleccionar una categoría", "warning");
+  const idCategoria = Number(formData.get("categoria"));
+  if (!idCategoria) {
+    Swal.fire("Atencion", "Debes seleccionar una categoria", "warning");
     return;
   }
-  const categoriaId = Number(categoriaIdStr);
 
-  const idGenerado = Date.now(); // temporal
-  const nuevoProducto = {
-    id: idGenerado,
-    name: formData.get("name") || "Producto sin nombre",
-    idCategoria: categoriaId,
-    precioUnitario: formData.get("price") || 0,  // <-- aquí el cambio
-    stock: formData.get("stock") || 0, // ✅ ¡AGREGADO!
-    description: formData.get("description") || "Sin descripción",
-    image: imagenBase64 || "https://via.placeholder.com/300x180?text=Sin+imagen",
-    imageName: archivoImagen?.name || "",
+  const producto = {
+    nombre: String(formData.get("name") || "").trim(),
+    idCategoria,
+    precioUnitario: Math.round(Number(formData.get("price")) || 0),
+    stock: Math.max(0, Math.floor(Number(formData.get("stock")) || 0)),
+    descripcion: String(formData.get("description") || "").trim(),
+    imagen: imagenBase64 || null
   };
-  productosEnPreview.push(nuevoProducto);
-  renderPreviewCard(nuevoProducto);
+
+  if (!producto.nombre || producto.precioUnitario <= 0) {
+    Swal.fire("Atencion", "Nombre y precio mayor a cero son obligatorios", "warning");
+    return;
+  }
+
+  productosEnPreview.push(producto);
+  renderPreviewCard(producto);
   document.getElementById("confirmar-guardar").classList.add("visible");
   this.reset();
   document.getElementById("nombreImagen").textContent = "";
-  archivoImagen = null;
   imagenBase64 = "";
 });
 
-// ---------------- Confirmar guardar ----------------
 document.getElementById("confirmar-guardar").addEventListener("click", async () => {
   if (productosEnPreview.length === 0) {
-    Swal.fire("Atención", "No hay productos en vista previa", "warning");
-    console.log("entro a cancelado");
-
+    Swal.fire("Atencion", "No hay productos en vista previa", "warning");
     return;
   }
-  for (const p of productosEnPreview) {
-    await saveProductBackend({
-      nombre: p.name,
-      precioUnitario: p.precioUnitario, // <-- aquí el cambio
-      descripcion: p.description,
-      stock: p.stock,
-      imagen: p.image,
-      idCategoria: p.idCategoria
-    });
 
-  }
-
-
-  productosEnPreview = [];
-  document.getElementById("previewCards").innerHTML = "";
-  document.getElementById("confirmar-guardar").classList.remove("visible");
-  try {
-    await cargarInventarioBackend();
-    console.log("correcto");
-
-  } catch {
-    console.log("error el catch");
-
-
-  }
-
-  Swal.fire("Guardado", "Productos guardados correctamente", "success");
-});
-
-
-// ---------------- Imagen base64 ----------------
-document.getElementById("imagenProducto").addEventListener("change", function (event) {
-  archivoImagen = event.target.files[0];
-  if (archivoImagen) {
-    const reader = new FileReader();
-    reader.onload = e => imagenBase64 = e.target.result;
-    reader.readAsDataURL(archivoImagen);
-    document.getElementById("nombreImagen").textContent = `📁 ${archivoImagen.name}`;
-  } else {
-    imagenBase64 = "";
-    document.getElementById("nombreImagen").textContent = "";
-  }
-});
-
-// ---------------- Crear categoría ----------------
-function initCrearCategoria() {
-  const btnCrear = document.getElementById("crearCategoria");
-  btnCrear.addEventListener("click", async () => {
-    const nombre = document.getElementById("nombreCategoria").value.trim();
-    if (!nombre) {
-      Swal.fire("Atención", "Debes ingresar un nombre", "warning");
-      return;
-    }
-
+  const errores = [];
+  for (const p of [...productosEnPreview]) {
     try {
-      const res = await fetch(CATEGORIAS_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombre })
-      });
-      if (!res.ok) throw new Error("Error creando categoría");
-
-      const nuevaCategoria = await res.json();
-      Swal.fire("Éxito", `Categoría "${nuevaCategoria.nombreCategoria}" creada`, "success");
-      document.getElementById("nombreCategoria").value = "";
-      await cargarCategorias();
+      await Api.post("/productos", p);
+      productosEnPreview = productosEnPreview.filter(x => x !== p);
     } catch (err) {
-      console.error(err);
-      Swal.fire("Error", "No se pudo crear la categoría", "error");
+      const detalle = Object.values(err.details || {}).join(", ");
+      errores.push(`${p.nombre}: ${detalle || err.message}`);
     }
-  });
-}
+  }
 
-// ---------------- Cerrar sesión ----------------
+  document.getElementById("previewCards").innerHTML = "";
+  productosEnPreview.forEach(renderPreviewCard);
+  if (productosEnPreview.length === 0) document.getElementById("confirmar-guardar").classList.remove("visible");
+
+  await cargarInventarioBackend();
+
+  if (errores.length) {
+    Swal.fire("Algunos productos no se guardaron", errores.join("\n"), "error");
+  } else {
+    Swal.fire("Guardado", "Productos guardados correctamente", "success");
+  }
+});
+
+document.getElementById("imagenProducto").addEventListener("change", function (event) {
+  const archivo = event.target.files[0];
+  imagenBase64 = "";
+  document.getElementById("nombreImagen").textContent = "";
+  if (!archivo) return;
+
+  if (archivo.size > MAX_IMAGE_BYTES) {
+    Swal.fire("Imagen muy pesada", "La imagen debe pesar menos de 1.5 MB", "warning");
+    this.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => { imagenBase64 = e.target.result; };
+  reader.readAsDataURL(archivo);
+  document.getElementById("nombreImagen").textContent = `Archivo: ${archivo.name}`;
+});
+
+// ---------------- Sesion ----------------
 function cerrarSesion() {
   Swal.fire({
-    title: '¿Deseas cerrar sesión?',
-    icon: 'question',
+    title: "Deseas cerrar sesion?",
+    icon: "question",
     showCancelButton: true,
-    confirmButtonText: 'Sí, cerrar sesión',
-    cancelButtonText: 'Cancelar',
-    customClass: {
-      popup: 'swal-confirm-popup',
-      title: 'swal-confirm-title',
-      confirmButton: 'swal-confirm-btn',
-      cancelButton: 'swal-cancel-btn'
-    }
+    confirmButtonText: "Si, cerrar sesion",
+    cancelButtonText: "Cancelar"
   }).then(result => {
-    if (result.isConfirmed) {
-      localStorage.removeItem("usuarioActivo");
-      localStorage.removeItem("token");
-      window.location.href = "/index.html";
-    }
+    if (result.isConfirmed) Auth.logout();
   });
 }
 
-const botonCerrar = document.getElementById("botonSesion");
-if (botonCerrar) botonCerrar.addEventListener("click", e => { e.preventDefault(); cerrarSesion(); });
-
-// ---------------- Inicialización ----------------
+// ---------------- Inicializacion ----------------
 window.addEventListener("DOMContentLoaded", async () => {
-  await cargarCategorias();
-  await cargarInventarioBackend();
+  if (!ACCESO_ADMIN) return;
+  const usuario = Auth.getUser();
+  document.getElementById("bienvenidaAdmin").textContent = `Bienvenido, ${usuario.nombre || "administrador"}`;
+  document.getElementById("adminCorreo").textContent = usuario.correo || "-";
+
+  // El boton de sesion del dashboard siempre cierra sesion.
+  const botonSesion = document.getElementById("botonSesion");
+  botonSesion.innerHTML = `<i class="bi bi-box-arrow-right me-2"></i><strong>Cerrar sesion</strong>`;
+  botonSesion.setAttribute("href", "#");
+  botonSesion.onclick = e => { e.preventDefault(); cerrarSesion(); };
+
   initCrearCategoria();
   document.getElementById("actualizar-inventario").addEventListener("click", cargarInventarioBackend);
+  document.getElementById("actualizar-pedidos").addEventListener("click", cargarPedidos);
 
+  await Promise.all([cargarCategorias(), cargarInventarioBackend(), cargarPedidos()]);
 });

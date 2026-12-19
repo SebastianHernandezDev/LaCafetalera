@@ -107,6 +107,7 @@
             <ul>
                 <li><strong>Nombre:</strong> <span id="nombreCliente">---</span></li>
                 <li><strong>Teléfono:</strong> <span id="telefonoCliente">---</span></li>
+                <li><strong>Correo:</strong> <span id="correoCliente">---</span></li>
             </ul>
         </section>
 
@@ -133,7 +134,7 @@
         <section class="total">
             <ul class="total">
                 <li><strong>Subtotal:</strong> <span id="subtotalFactura">$0</span></li>
-                <li><strong>IVA (19%):</strong> <span id="ivaFactura">$0</span></li>
+                <li><strong>IVA incluido (19%):</strong> <span id="ivaFactura">$0</span></li>
                 <li><strong>Total:</strong> <span id="totalFactura">$0</span></li>
             </ul>
         </section>
@@ -146,19 +147,21 @@
             </div>
         </footer>
 
-        <!-- Botón para realizar compra -->
-        <div class="boton-compra ">
-            <button onclick="realizarCompra()" class="btn btn-success no-print">
-                Realizar compra
-            </button>
+        <!-- Acciones (no se incluyen en el PDF) -->
+        <div class="boton-compra text-center" id="accionesFactura" data-html2canvas-ignore="true">
+            <button type="button" id="btnDescargar" class="btn no-print">Descargar factura PDF</button>
+            <a href="/frontend/pages/catalogo/components/catalogo.html" class="btn no-print"
+                style="background-color:#6c4f3d;text-decoration:none;">Seguir comprando</a>
         </div>
 
     </div>
 
     <!-- Scripts -->
-    <script src="main.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="/frontend/js/config.js"></script>
+    <script src="/frontend/js/api.js"></script>
+    <script src="main.js"></script>
 </body>
 
 </html>
