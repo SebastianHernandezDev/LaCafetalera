@@ -20,8 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Edu+NSW+ACT+Cursive:wght@400..700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../assets/css/styles.css">
-  <link rel="stylesheet" href="../../../components/assets-global/nav-css/navbar.css">
+  <link rel="stylesheet" href="../../assets-global/nav-css/navbar.css">
 
 </head>
 
@@ -33,7 +32,7 @@
       <div class="container-fluid">
         <!-- Logo + Marca -->
         <a href="#" class="d-flex align-items-center text-decoration-none">
-          <img src="/frontend/components/assets-global/img/logo.png" alt="logo" width="100"
+          <img src="../../assets-global/img/logo.png" alt="logo" width="100"
             class="img-fluid me-2 imagenNavbar">
         </a>
 
@@ -47,16 +46,19 @@
         <div class="collapse navbar-collapse justify-content-between align-items-center" id="navbarCafe">
           <!-- Menú principal -->
           <ul class="navbar-nav d-flex flex-row flex-wrap gap-3 mb-2 mb-lg-0">
-            <li class="nav-item"><a class="nav-link montserrat" href="#hero2">Inicio</a></li>
-            <li class="nav-item"><a class="nav-link montserrat" href="#products">Catálogo</a></li>
-            <li class="nav-item"><a class="nav-link montserrat" href="#services">Nosotros</a></li>
+            <li class="nav-item"><a class="nav-link montserrat" href="../../../../index.html">Inicio</a></li>
             <li class="nav-item"><a class="nav-link montserrat"
-                href="../../contacto/components/formulario.html">Contacto</a></li>
+                href="../../../pages/catalogo/components/catalogo.html">Catálogo</a></li>
+            <li class="nav-item"><a class="nav-link montserrat"
+                href="../../../pages/sobreNosotros/components/index.html">Nosotros</a></li>
+            <li class="nav-item"><a class="nav-link montserrat"
+                href="../../../pages/contacto/components/formulario.html">Contacto</a></li>
           </ul>
 
           <!-- Botón de iniciar sesión / registrarse -->
           <div class="d-flex gap-2 btn-iniciarSesion">
-            <a href="#cuadro" id="botonSesion" class="btn btn-carrito montserrat boton-login-navbar">
+            <a href="../../../pages/LoginRegistro/components/Login/login.html" id="botonSesion"
+              class="btn btn-carrito montserrat boton-login-navbar">
               <i class="bi bi-person-fill letrasLogin me-2"></i> <strong>Iniciar sesión</strong>
             </a>
           </div>
